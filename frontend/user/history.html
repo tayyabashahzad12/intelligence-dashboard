@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Activity History | Network Intelligence</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/assets/css/style.css">
+    <style>
+        .history-container { max-width: 1000px; width: 100%; margin-top: 90px; }
+        .activity-list { max-height: 70vh; overflow-y: auto; }
+        .activity-item { background: rgba(20,20,45,0.6); border-radius: 1rem; padding: 1rem; margin-bottom: 0.8rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; border-left: 3px solid #00ffff; }
+        .activity-action { font-weight: 700; color: #00ffff; }
+        .activity-time { font-size: 0.75rem; color: #aaa; }
+    </style>
+</head>
+<body>
+    <div id="canvas-bg"></div>
+    <nav class="navbar">
+        <h2 style="color:#00ffff;">📜 Activity History</h2>
+        <div class="nav-links">
+            <a href="/user/dashboard.html">Dashboard</a>
+            <a href="/user/bookmarks.html">Bookmarks</a>
+            <a href="/user/history.html">History</a>
+            <a href="/user/profile.html">Profile</a>
+            <a href="#" onclick="logout()" class="logout-btn">Logout</a>
+        </div>
+    </nav>
+    <div class="content">
+        <div class="glass-card history-container">
+            <h3 style="margin-bottom: 1rem;">📌 Your Recent Activity</h3>
+            <div id="activityList" class="activity-list"><div class="loading">Loading history...</div></div>
+        </div>
+    </div>
+
+    <script type="importmap">{ "imports": { "three": "https://unpkg.com/three@0.128.0/build/three.module.js" } }</script>
+    <script src="/assets/js/common.js"></script>
+    <script type="module">
+        import * as THREE from 'three';
+        // 3D Background (simple)
+        const scene = new THREE.Scene(); scene.background = new THREE.Color(0x050510);
+        const camera = new THREE.PerspectiveCamera(60, window.innerWidth/window.innerHeight, 0.1, 1000);
+        camera.position.set(0, 1, 12);
+        const renderer = new THREE.WebGLRenderer({ antialias: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        document.getElementById('canvas-bg').appendChild(renderer.domElement);
+        const geo = new THREE.BufferGeometry();
+        const pos = new Float32Array(1300*3);
+        for(let i=0;i<1300;i++){ pos[i*3]=(Math.random()-0.5)*45; pos[i*3+1]=(Math.random()-0.5)*30; pos[i*3+2]=(Math.random()-0.5)*35; }
+        geo.setAttribute('position', new THREE.BufferAttribute(pos,3));
+        const points = new THREE.Points(geo, new THREE.PointsMaterial({color:0x55aaff, size:0.07, blending:THREE.AdditiveBlending}));
+        scene.add(points);
+        const light = new THREE.PointLight(0x88aaff,0.6); light.position.set(2,3,4); scene.add(light);
+        function animate(){ requestAnimationFrame(animate); points.rotation.y+=0.0005; camera.position.x+=(0-camera.position.x)*0.02; camera.lookAt(0,0,0); renderer.render(scene,camera); }
+        animate();
+        window.addEventListener('resize',()=>{ camera.aspect=window.innerWidth/window.innerHeight; camera.updateProjectionMatrix(); renderer.setSize(window.innerWidth,window.innerHeight); });
+        
+        if (!isAuthenticated()) window.location.href='/auth/login.html';
+        
+        async function loadHistory(){
+            try {
+                const res = await fetchWithAuth('/activity/user');
+                const activities = await res.json();
+                const container = document.getElementById('activityList');
+                if(activities.length === 0){
+                    container.innerHTML = '<div class="empty-state">📭 No activity yet. Start exploring tools!</div>';
+                    return;
+                }
+                const icons = { view:'👁️', bookmark:'⭐', search:'🔍', login:'🔐', logout:'🚪', profile_update:'✏️' };
+                container.innerHTML = activities.map(act => `
+                    <div class="activity-item">
+                        <div>
+                            <span class="activity-action">${icons[act.actionType] || '📌'} ${act.actionType.toUpperCase()}</span>
+                            <div style="font-size:0.85rem; color:#ccc;">${act.details || (act.toolId ? `Tool: ${act.toolId.name}` : '')}</div>
+                        </div>
+                        <div class="activity-time">${formatDate(act.timestamp)}</div>
+                    </div>
+                `).join('');
+            } catch(err){
+                console.error(err);
+                document.getElementById('activityList').innerHTML = '<div class="empty-state">⚠️ Failed to load history</div>';
+            }
+        }
+        loadHistory();
+    </script>
+</body>
+</html>

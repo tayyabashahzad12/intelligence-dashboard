@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Activity Logs | Admin</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/assets/css/style.css">
+    <style>
+        .activity-container { max-width: 1200px; width: 100%; margin-top: 90px; }
+        .activity-item { background: rgba(20,20,45,0.6); border-radius: 1rem; padding: 1rem; margin-bottom: 0.8rem; border-left: 3px solid #00ffff; }
+    </style>
+</head>
+<body>
+    <div id="canvas-bg"></div>
+    <nav class="navbar">
+        <h2 style="color:#00ffff;">📊 Activity Logs</h2>
+        <div class="nav-links">
+            <a href="/admin/dashboard.html">Dashboard</a>
+            <a href="/admin/manage-tools.html">Manage Tools</a>
+            <a href="/admin/manage-users.html">Manage Users</a>
+            <a href="/admin/activity.html">Activity Logs</a>
+            <a href="#" onclick="logout()" class="logout-btn">Logout</a>
+        </div>
+    </nav>
+    <div class="content">
+        <div class="activity-container glass-card" style="padding:1.5rem;">
+            <h3>All User Activities</h3>
+            <div id="activityList" style="margin-top:1rem;">Loading...</div>
+        </div>
+    </div>
+
+    <script type="importmap">{ "imports": { "three": "https://unpkg.com/three@0.128.0/build/three.module.js" } }</script>
+    <script src="/assets/js/common.js"></script>
+    <script>
+        // 3D Background (short)
+        (function setup3D() {
+            const scene = new THREE.Scene(); scene.background = new THREE.Color(0x050510);
+            const camera = new THREE.PerspectiveCamera(60, window.innerWidth/window.innerHeight, 0.1, 1000);
+            camera.position.set(0, 2, 12);
+            const renderer = new THREE.WebGLRenderer({ antialias: true });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            document.getElementById('canvas-bg').appendChild(renderer.domElement);
+            const geo = new THREE.BufferGeometry();
+            const pos = new Float32Array(1500*3);
+            for(let i=0;i<1500;i++){ pos[i*3]=(Math.random()-0.5)*50; pos[i*3+1]=(Math.random()-0.5)*30; pos[i*3+2]=(Math.random()-0.5)*40; }
+            geo.setAttribute('position', new THREE.BufferAttribute(pos,3));
+            const points = new THREE.Points(geo, new THREE.PointsMaterial({color:0x44aaff, size:0.07, blending:THREE.AdditiveBlending}));
+            scene.add(points);
+            const light = new THREE.PointLight(0x88aaff,0.7); light.position.set(3,4,5); scene.add(light);
+            function animate(){ requestAnimationFrame(animate); points.rotation.y+=0.0005; camera.position.x+=(0-camera.position.x)*0.02; camera.lookAt(0,0,0); renderer.render(scene,camera); }
+            animate();
+            window.addEventListener('resize',()=>{ camera.aspect=window.innerWidth/window.innerHeight; camera.updateProjectionMatrix(); renderer.setSize(window.innerWidth,window.innerHeight); });
+        })();
+        
+        if (!isAuthenticated()) window.location.href = '/auth/login.html';
+        const user = getUser();
+        if (user && user.role !== 'admin') window.location.href = '/user/dashboard.html';
+        
+        async function loadActivities() {
+            try {
+                const res = await fetchWithAuth('/activity/all');
+                const acts = await res.json();
+                const container = document.getElementById('activityList');
+                if (acts.length === 0) { container.innerHTML = '<div class="loading">No activities recorded</div>'; return; }
+                const icons = { view:'👁️', bookmark:'⭐', search:'🔍', login:'🔐', logout:'🚪', profile_update:'✏️' };
+                container.innerHTML = acts.map(a => `
+                    <div class="activity-item">
+                        <div><strong>${icons[a.actionType] || '📌'} ${a.actionType.toUpperCase()}</strong><br>
+                        <small>User: ${a.userId?.name || 'Unknown'} (${a.userId?.email || ''})</small><br>
+                        <small>Details: ${a.details || (a.toolId ? `Tool: ${a.toolId.name}` : '-')}</small></div>
+                        <div style="font-size:0.8rem; color:#aaa;">${formatDate(a.timestamp)}</div>
+                    </div>
+                `).join('');
+            } catch(err) { console.error(err); document.getElementById('activityList').innerHTML = '<div class="loading">Error loading activities</div>'; }
+        }
+        loadActivities();
+    </script>
+</body>
+</html>
